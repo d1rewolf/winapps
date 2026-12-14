@@ -368,9 +368,9 @@ Install the required dependencies.
 
 > [!NOTE]
 > WinApps requires `FreeRDP` version 3 or later, the newer, the better. If it is not available in your distribution's packages, try compiling from source according to [this guide](https://github.com/FreeRDP/FreeRDP/wiki/Compilation) or grab the package from a third party package manager like [Homebrew](https://brew.sh) or [Nix](https://nixos.org).
-> Alternatively, you can try using the [Flatpak](https://flathub.org/apps/com.freerdp.FreeRDP). However, this is not recommended as it can cause sandboxing-related issues. If you use Flatpak, run the following command once to allow the use of `+home-drive`:
+> Alternatively, you can try using the [Flatpak](https://flathub.org/apps/com.freerdp.FreeRDP). However, this is not recommended as it can cause sandboxing-related issues. If you use Flatpak, run the following command once to let FreeRDP reach the shared folder and WinApps' own data folder (never grant it your whole home folder):
 > ```bash
-> sudo flatpak override --filesystem=home com.freerdp.FreeRDP
+> sudo flatpak override --filesystem=~/Windows --filesystem=~/.local/share/winapps com.freerdp.FreeRDP
 > ```
 
 ### Step 3: Create a WinApps Configuration File

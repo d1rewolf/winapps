@@ -31,7 +31,6 @@ readonly COMPOSE_PATH="${HOME}/.config/winapps/compose.yaml"
 # shellcheck disable=SC2155 # Silence warnings regarding masking return values through simultaneous declaration and assignment.
 readonly SCRIPT_DIR_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 readonly SLEEP_DETECT_PATH="${APPDATA_PATH}/last_activity"
-readonly SLEEP_MARKER="${APPDATA_PATH}/sleep_marker"
 readonly APP_ICON_PATH="${SCRIPT_DIR_PATH}/../docs/readme/winapps.svg"
 
 # OTHER
@@ -55,6 +54,8 @@ FREERDP_COMMAND=""
 REMOVABLE_MEDIA=""
 # The only Linux folder Windows can see (as \\tsclient\shared). Never the home folder itself.
 SHARED_FOLDER="${HOME}/Windows"
+# Set once SHARED_FOLDER is checked: the marker must sit in the only folder Windows can see.
+SLEEP_MARKER=""
 RDP_SCALE=100
 RDP_DEVICE_SCALE=100
 # Scale for 'winapps windows'; 'inherit' uses RDP_SCALE.
@@ -350,6 +351,9 @@ function waCheckSharedFolder() {
     fi
 
     mkdir -p -- "$SHARED_FOLDER"
+
+    # Read by oem/TimeSync.ps1 inside Windows as \\tsclient\shared\.winapps-sleep-marker.
+    SLEEP_MARKER="${SHARED_FOLDER}/.winapps-sleep-marker"
 }
 
 # Name: 'waHelp'

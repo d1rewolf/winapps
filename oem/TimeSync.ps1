@@ -1,8 +1,9 @@
 # Script to monitor if there is a sleep_marker created by WinApps (indicating the Linux host was suspended) in order to trigger a time sync as the time in the Windows VM will otherwise drift while Linux is suspended.
 
-# Define the path to monitor. Make sure this matches the location for the sleep_marker in the Winapps script (need to match the APPDATA path).
-$filePath = "\\tsclient\home\.local\share\winapps\sleep_marker"
-$networkPath = "\\tsclient\home"
+# Define the path to monitor. Must match SLEEP_MARKER in bin/winapps: a file in the shared folder,
+# which is the only host folder WinApps shares with Windows (never the whole home folder).
+$filePath = "\\tsclient\shared\.winapps-sleep-marker"
+$networkPath = "\\tsclient\shared"
 
 # Function to check and handle file
 function Monitor-File {
