@@ -1515,9 +1515,10 @@ function waConfigureApp() {
 ${BIN_PATH}/winapps ${1} \"\$@\""
 
     # Determine the content of the '.desktop' file for the application.
+    # ' (Windows)' marks it in the app menu, apart from native or web apps of the same name.
     APP_DESKTOP_FILE="\
 [Desktop Entry]
-Name=${NAME}
+Name=${NAME} (Windows)
 Exec=${BIN_PATH}/winapps ${1} %F
 Terminal=false
 Type=Application
