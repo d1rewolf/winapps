@@ -80,6 +80,45 @@ NEEDED_BOOT=false
 trap waKillCleanExit SIGINT SIGTERM
 
 ### FUNCTIONS ###
+# Name: 'waIsFreeRDPSession'
+# Role: Succeed if a tracked process ID is a running WinApps session: FreeRDP itself, or
+#       the 'podman unshare --rootless-netns' wrapper used to start FreeRDP for rootless
+#       Podman (see 'waSelectPodmanRoute'), in which case the tracked ID is the wrapper's.
+function waIsFreeRDPSession() {
+    local PID="$1"
+    local COMM=""
+    local CMDLINE=""
+
+    [[ "$PID" =~ ^[0-9]+$ && -r "/proc/${PID}/comm" ]] || return 1
+    COMM=$(<"/proc/${PID}/comm")
+    [[ "$COMM" == *freerdp* ]] && return 0
+    [[ "$COMM" == "podman" ]] || return 1
+    CMDLINE=$(tr '\0' ' ' <"/proc/${PID}/cmdline" 2>/dev/null)
+    [[ "$CMDLINE" == *"unshare --rootless-netns"*freerdp* ]]
+}
+
+# Name: 'waStopFreeRDPSession'
+# Role: Stop a tracked WinApps session (SIGTERM, then SIGKILL after 5 seconds).
+#       For a Podman wrapper, signal FreeRDP under it first: the wrapper exits with it.
+function waStopFreeRDPSession() {
+    local PID="$1"
+    local TARGETS=()
+
+    if [[ $(<"/proc/${PID}/comm") == "podman" ]]; then
+        readarray -t TARGETS < <(pgrep -P "$PID")
+    fi
+    TARGETS+=("$PID")
+
+    kill -15 "${TARGETS[@]}" &>/dev/null
+
+    for _ in {1..5}; do
+        sleep 1
+        waIsFreeRDPSession "$PID" || return 0
+    done
+
+    kill -9 "${TARGETS[@]}" &>/dev/null
+}
+
 # Name: 'waCleanFreeRDP'
 # Role: Clean up remains prior to exit.
 function waCleanFreeRDP() {
@@ -97,8 +136,8 @@ function waCleanFreeRDP() {
         cproc="${cproc%.cproc}"
 
         if [[ "$cproc" =~ ^[0-9]+$ ]]; then
-            # Proceed if process dir missing OR comm unreadable OR name doesn’t match.
-            if [[ ! -d "/proc/$cproc" ]] || [[ ! -r "/proc/$cproc/comm" ]] || [[ $(<"/proc/$cproc/comm") != *freerdp* ]]; then
+            # Proceed if the tracked process is no longer a running WinApps session.
+            if ! waIsFreeRDPSession "$cproc"; then
                 # Delete the file.
                 rm -- "$proc_file" &>/dev/null
             fi
@@ -138,25 +177,8 @@ function waKillFreeRDP() {
         KILLED=false
 
         # Terminate processes.
-        if [[ "$FREERDP_PROCESS_FILE" =~ ^[0-9]+$ ]] && \
-           [[ -d "/proc/$FREERDP_PROCESS_FILE" ]] && \
-           [[ -r "/proc/$FREERDP_PROCESS_FILE/comm" ]] && \
-           [[ $(<"/proc/$FREERDP_PROCESS_FILE/comm") == *freerdp* ]]; then
-            # SIGTERM
-            kill -15 "$FREERDP_PROCESS_FILE" &>/dev/null
-
-            # Wait up to 5 seconds.
-            for _ in {1..5}; do
-                sleep 1
-                [[ ! -d "/proc/$FREERDP_PROCESS_FILE" ]] && break
-            done
-
-            # SIGKILL
-            if [[ -d "/proc/$FREERDP_PROCESS_FILE" ]] && \
-               [[ -r "/proc/$FREERDP_PROCESS_FILE/comm" ]] && \
-               [[ $(<"/proc/$FREERDP_PROCESS_FILE/comm") == *freerdp* ]]; then
-                kill -9 "$FREERDP_PROCESS_FILE" &>/dev/null
-            fi
+        if waIsFreeRDPSession "$FREERDP_PROCESS_FILE"; then
+            waStopFreeRDPSession "$FREERDP_PROCESS_FILE"
 
             # Track termination action.
             KILLED=true
