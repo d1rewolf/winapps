@@ -14,7 +14,7 @@ WinApps works by:
 4. Using [`FreeRDP`](https://www.freerdp.com/) as a backend to seamlessly render Windows applications alongside GNU/Linux applications.
 
 ## Additional Features
-- The GNU/Linux `/home` directory is accessible within Windows via the `\\tsclient\home` mount.
+- Only one Linux folder (`SHARED_FOLDER`, default `~/Windows`) is accessible within Windows, via the `\\tsclient\shared` mount. This fork never shares the whole home folder.
 - Integration with `Nautilus`, allowing you to right-click files to open them with specific Windows applications based on the file MIME type.
 - The [official taskbar widget](https://github.com/winapps-org/WinApps-Launcher) enables seamless administration of the Windows subsystem and offers an easy way to launch Windows applications.
 - Microsoft Office links (e.g. ms-word://) from the host system are automatically opened in the Windows subsystem. (Note: You may need to use a [User Agent Switcher](https://github.com/ray-lothian/UserAgent-Switcher/) browser extension and set the User-Agent to Windows, as the Office webapps typically hide the "Open in Desktop App" option for Linux users.)
@@ -463,13 +463,22 @@ RDP_DESKTOP_SCALE="inherit"
 # REFERENCE: https://wiki.archlinux.org/title/Udisks#Mount_to_/media
 REMOVABLE_MEDIA="/run/media"
 
+# [SHARED FOLDER]
+# NOTES:
+# - The only Linux folder Windows can see, as '\\tsclient\shared'. Windows apps can open files here or on removable media, nowhere else.
+# - It must be inside your home folder and must not be the home folder itself. It is created if missing.
+# - Keep the '/shared' volume in compose.yaml pointing at the same folder.
+# DEFAULT VALUE: "${HOME}/Windows"
+SHARED_FOLDER="${HOME}/Windows"
+
 # [ADDITIONAL FREERDP FLAGS & ARGUMENTS]
 # NOTES:
 # - You can try adding /network:lan to these flags in order to increase performance, however, some users have faced issues with this.
 #   If this does not work or if it does not work without the flag, you can try adding /nsc and /gfx.
-# DEFAULT VALUE: '/cert:tofu /sound /microphone +home-drive'
+# - Never add '+home-drive': it shares your whole home folder with Windows, and WinApps refuses to start with it.
+# DEFAULT VALUE: '/cert:tofu /sound /microphone'
 # VALID VALUES: See https://github.com/awakecoding/FreeRDP-Manuals/blob/master/User/FreeRDP-User-Manual.markdown
-RDP_FLAGS="/cert:tofu /sound /microphone +home-drive"
+RDP_FLAGS="/cert:tofu /sound /microphone"
 
 # [NON FULL WINDOWS RDP FLAGS]
 # NOTES:

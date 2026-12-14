@@ -33,6 +33,7 @@ readonly EC_RDP_FAIL="14"        # FreeRDP failed to establish a connection with
 readonly EC_APPQUERY_FAIL="15"   # Failed to query Windows for installed applications.
 readonly EC_INVALID_FLAVOR="16"  # Backend specified is not 'libvirt', 'docker' or 'podman'.
 readonly EC_INVALID_SCALE="17"   # A display scale setting is invalid.
+readonly EC_HOME_SHARED="18"     # The configuration would share the whole home folder with Windows.
 
 # PATHS
 # 'BIN'
@@ -49,7 +50,7 @@ readonly USER_APP_PATH_WIN='\\tsclient\home\.local\share\applications' # WINDOWS
 # 'APPDATA'
 readonly SYS_APPDATA_PATH="/usr/local/share/winapps"                  # UNIX path to 'application data' directory for a '--system' WinApps installation.
 readonly USER_APPDATA_PATH="${HOME}/.local/share/winapps"             # UNIX path to 'application data' directory for a '--user' WinApps installation.
-readonly USER_APPDATA_PATH_WIN='\\tsclient\home\.local\share\winapps' # WINDOWS path to 'application data' directory for a '--user' WinApps installation.
+readonly USER_APPDATA_PATH_WIN='\\tsclient\winapps' # WINDOWS path to 'application data' directory, shared on its own (never the whole home folder).
 # 'Installed Batch Script'
 readonly BATCH_SCRIPT_PATH="${USER_APPDATA_PATH}/installed.bat"          # UNIX path to a batch script used to search Windows for applications.
 readonly BATCH_SCRIPT_PATH_WIN="${USER_APPDATA_PATH_WIN}\\installed.bat" # WINDOWS path to a batch script used to search Windows for applications.
@@ -167,7 +168,7 @@ function waGetSourceCode() {
     fi
 
     if [[ ! -d "$SOURCE_PATH" ]]; then
-        $SUDO git clone --recurse-submodules --remote-submodules https://github.com/winapps-org/winapps.git "$SOURCE_PATH"
+        $SUDO git clone --recurse-submodules --remote-submodules https://github.com/d1rewolf/winapps.git "$SOURCE_PATH"
     else
         echo -e "${INFO_TEXT}WinApps installation already present at ${CLEAR_TEXT}${COMMAND_TEXT}${SOURCE_PATH}${CLEAR_TEXT}${INFO_TEXT}. Updating...${CLEAR_TEXT}"
         $SUDO git -C "$SOURCE_PATH" pull --no-rebase
@@ -207,7 +208,7 @@ function waGetInquirer() {
         INQUIRER="/tmp/waInquirer.sh"
         rm -f "$INQUIRER"
 
-        curl -o "$INQUIRER" "https://raw.githubusercontent.com/winapps-org/winapps/main/install/inquirer.sh"
+        curl -o "$INQUIRER" "https://raw.githubusercontent.com/d1rewolf/winapps/main/install/inquirer.sh"
     fi
 
     # shellcheck source=/dev/null # Exclude this file from being checked by ShellCheck.
@@ -592,6 +593,18 @@ function waLoadConfig() {
         # Load the WinApps configuration file.
         # shellcheck source=/dev/null # Exclude this file from being checked by ShellCheck.
         source "$CONFIG_PATH"
+
+        # Refuse to share the whole home folder with Windows ('+home-drive' or '/home-drive').
+        if [[ "${RDP_FLAGS:-} ${RDP_FLAGS_WINDOWS:-} ${RDP_FLAGS_NON_WINDOWS:-}" == *home-drive* ]]; then
+            echo -e "${FAIL_TEXT}Failed!${CLEAR_TEXT}\n"
+            echo -e "${ERROR_TEXT}ERROR:${CLEAR_TEXT} ${BOLD_TEXT}CONFIGURATION SHARES THE HOME FOLDER.${CLEAR_TEXT}"
+            echo -e "${INFO_TEXT}This WinApps fork never shares the whole home folder with Windows.${CLEAR_TEXT}"
+            echo "--------------------------------------------------------------------------------"
+            echo -e "Remove 'home-drive' from the RDP flags in ${COMMAND_TEXT}${CONFIG_PATH}${CLEAR_TEXT}."
+            echo -e "Windows sees only SHARED_FOLDER (default ${COMMAND_TEXT}~/Windows${CLEAR_TEXT})."
+            echo "--------------------------------------------------------------------------------"
+            return "$EC_HOME_SHARED"
+        fi
 
         RDP_PORT="${RDP_PORT:-3389}"
         # An empty domain makes FreeRDP try Kerberos against the system default realm,
@@ -1237,7 +1250,7 @@ function waCheckRDPAccess() {
     rm -f "$TEST_PATH"
 
     # This command should create a file on the host filesystem before terminating the RDP session. This command is silently executed as a background process.
-    # If the file is created, it means Windows received the command via FreeRDP successfully and can read and write to the Linux home folder.
+    # If the file is created, it means Windows received the command via FreeRDP successfully and can read and write to the WinApps data folder.
     # Note: The following final line is expected within the log, indicating successful execution of the 'tsdiscon' command and termination of the RDP session.
     # [INFO][com.freerdp.core] - [rdp_print_errinfo]: ERRINFO_LOGOFF_BY_USER (0x0000000C):The disconnection was initiated by the user logging off their session on the server.
     # shellcheck disable=SC2140,SC2027,SC2086 # Disable warnings regarding unquoted strings.
@@ -1250,7 +1263,7 @@ function waCheckRDPAccess() {
         /scale-desktop:"$RDP_SCALE" \
         /scale-device:"$RDP_DEVICE_SCALE" \
         +auto-reconnect \
-        +home-drive \
+        /drive:winapps,"$USER_APPDATA_PATH" \
         /app:program:"C:\Windows\System32\cmd.exe",cmd:"/C type NUL > $TEST_PATH_WIN && tsdiscon" \
         /v:"$RDP_IP":"$RDP_PORT" &>"$FREERDP_LOG" &
 
@@ -1384,7 +1397,7 @@ function waFindInstalled() {
         /scale-desktop:"$RDP_SCALE" \
         /scale-device:"$RDP_DEVICE_SCALE" \
         +auto-reconnect \
-        +home-drive \
+        /drive:winapps,"$USER_APPDATA_PATH" \
         /app:program:"C:\Windows\System32\cmd.exe",cmd:"/C $BATCH_SCRIPT_PATH_WIN" \
         /v:"$RDP_IP":"$RDP_PORT" &>"$FREERDP_LOG" &
 

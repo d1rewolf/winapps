@@ -8,7 +8,9 @@ volumes:
   data:
 services:
   windows:
-    image: ghcr.io/dockur/windows:latest
+    # Pinned to a reviewed release by digest, so a new upstream push can't change what runs.
+    # To update: read dockur's release notes, then replace both the tag and the digest.
+    image: ghcr.io/dockur/windows:6.06@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
     container_name: WinApps # Created Docker VM Name.
     environment:
       # Version of Windows to configure. For valid options, visit:
@@ -38,7 +40,7 @@ services:
     restart: on-failure # Restart the Windows VM if the exit code indicates an error.
     volumes:
       - data:/storage # Mount volume 'data' to use as Windows 'C:' drive.
-      - ${HOME}:/shared # Mount Linux user home directory @ '\\host.lan\Data'.
+      - ${HOME}/Windows:/shared # Mount ONLY ~/Windows @ '\\host.lan\Data' (never the whole home folder). Keep in step with SHARED_FOLDER in winapps.conf; the folder must exist.
       #- /path/to/second/hard/disk:/storage2 # Uncomment to create a virtual second hard disk and mount it within the Windows VM. Ensure 'DISK2_SIZE' is specified above.
       - ./oem:/oem # Enables automatic post-install execution of 'oem/install.bat', applying Windows registry modifications contained within 'oem/RDPApps.reg'.
       #- /path/to/windows/install/media.iso:/custom.iso # Uncomment to use a custom Windows ISO. If specified, 'VERSION' (e.g. 'tiny11') will be ignored.
